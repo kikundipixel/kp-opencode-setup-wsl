@@ -32,6 +32,9 @@ fi
 '@
 
 $bashScript = $bashScript.Replace("__REPO_URL__", $RepoUrl)
+# The script is passed through wsl.exe, so CRLF line endings from the
+# PowerShell file would break the bash parser.
+$bashScript = $bashScript.Replace("`r`n", "`n").Replace("`r", "`n")
 
 Write-Host "==> Running the WSL installer in '$Distro'" -ForegroundColor Cyan
 & wsl.exe -d $Distro -- bash -lc $bashScript
