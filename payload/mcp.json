@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "playwright-mcp",
+      "args": [
+        "--browser", "chromium",
+        "--headless",
+        "--port", "0",
+        "--timeout-action", "15000",
+        "--timeout-navigation", "45000",
+        "--snapshot-mode", "full",
+        "--image-responses", "allow"
+      ],
+      "description": "Playwright browser automation for AI-assisted testing and exploration of Tibika. Uses Chromium in headless mode."
+    }
+  }
+}

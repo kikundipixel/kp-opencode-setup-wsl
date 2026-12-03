@@ -1,0 +1,6 @@
+[Unit]
+Description=Reap idle playwright-mcp browser processes
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/opencode/scripts/reap-idle-playwright.sh

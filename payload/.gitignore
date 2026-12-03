@@ -1,0 +1,19 @@
+# Runtime / installed dependencies
+node_modules/
+
+# Local secret — never commit. Keep only the placeholder in git.
+service.json
+
+# Machine-generated model-watch state
+state/*
+!state/.gitkeep
+
+# Backup files created by the live setup
+*.bak
+*.bak-*
+*.bak_*
+BACKUP.*
+
+# OS noise
+.DS_Store
+*.log

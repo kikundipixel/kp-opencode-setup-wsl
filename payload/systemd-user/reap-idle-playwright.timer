@@ -1,0 +1,11 @@
+[Unit]
+Description=Reap idle playwright-mcp browsers every 15 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+AccuracySec=1min
+Unit=reap-idle-playwright.service
+
+[Install]
+WantedBy=timers.target

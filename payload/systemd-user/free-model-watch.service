@@ -1,0 +1,12 @@
+[Unit]
+Description=Check every model id in model-policy.env is routable and still $0
+Documentation=file://%h/.config/opencode/docs/free-model-watch.md
+
+[Service]
+Type=oneshot
+# notify-send needs the user bus; a --user unit does not always inherit it.
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/%U/bus
+# systemd's PATH is minimal and opencode lives outside it. Without this the
+# first real run reports "opencode not on PATH" and looks like a blind monitor.
+Environment=PATH=%h/.opencode/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.config/opencode/scripts/free-model-watch.sh --daily

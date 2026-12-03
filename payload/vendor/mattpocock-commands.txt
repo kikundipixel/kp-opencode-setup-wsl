@@ -1,0 +1,21 @@
+# command wrappers for user-invoked mattpocock skills
+ask-matt
+code-review
+diagnosing-bugs
+grill-with-docs
+implement
+implement-spec
+improve-codebase-architecture
+research
+retro
+setup-matt-pocock-skills
+tdd
+to-spec
+to-tickets
+triage
+wayfinder
+grill-me
+handoff
+teach
+to-questionnaire
+wait-what

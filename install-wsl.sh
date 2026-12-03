@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
-# Thin WSL/desktop overlay installer for kikundipixel/kp-opencode-setup.
+# WSL/desktop installer with a vendored kp-opencode-setup snapshot.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 UPSTREAM_URL="${KP_UPSTREAM_URL:-https://github.com/kikundipixel/kp-opencode-setup.git}"
-REPO_DIR="${KP_REPO_DIR:-${HOME}/.local/share/kp-opencode-setup}"
+PAYLOAD_DIR="${KP_PAYLOAD_DIR:-}"
+if [ -z "${PAYLOAD_DIR}" ]; then
+  if [ -d "${SCRIPT_DIR}/payload" ]; then
+    PAYLOAD_DIR="${SCRIPT_DIR}/payload"
+  else
+    PAYLOAD_DIR="${KP_REPO_DIR:-${HOME}/.local/share/kp-opencode-setup}"
+  fi
+fi
 TARGET="${KP_CONFIG_DIR:-${HOME}/.config/opencode}"
 SYSTEMD_DIR="${HOME}/.config/systemd/user"
 SKIP_TOOLS=0
+REFRESH=0
 BACKUP=""
 
 say() { printf '\033[1m==>\033[0m %s\n' "$*"; }
@@ -20,7 +28,8 @@ Usage: ./install-wsl.sh [options]
 
   --skip-tools     Install only the configuration, not CLI/MCP tooling.
   --target DIR     Install configuration somewhere other than ~/.config/opencode.
-  --repo-dir DIR   Use a different upstream checkout.
+  --repo-dir DIR   Use a different payload directory.
+  --refresh        Update the vendored payload from upstream before installing.
   -h, --help       Show this help.
 EOF
 }
@@ -29,31 +38,36 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --skip-tools) SKIP_TOOLS=1; shift ;;
     --target) TARGET="${2:?--target needs a directory}"; shift 2 ;;
-    --repo-dir) REPO_DIR="${2:?--repo-dir needs a directory}"; shift 2 ;;
+    --repo-dir|--payload-dir) PAYLOAD_DIR="${2:?$1 needs a directory}"; shift 2 ;;
+    --refresh) REFRESH=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
 done
 
-for cmd in git python3 curl; do
+for cmd in python3 curl; do
   command -v "$cmd" >/dev/null 2>&1 || die "missing prerequisite: $cmd"
 done
 
-say "WSL OpenCode overlay"
+say "WSL OpenCode installer"
 say "  upstream: ${UPSTREAM_URL}"
-say "  checkout: ${REPO_DIR}"
+say "  payload:  ${PAYLOAD_DIR}"
 say "  target:   ${TARGET}"
 
-say "Fetching upstream snapshot"
-if [ -d "${REPO_DIR}/.git" ]; then
-  git -C "${REPO_DIR}" pull --ff-only
+if [ "${REFRESH}" -eq 1 ]; then
+  say "Refreshing vendored payload from upstream"
+  "${SCRIPT_DIR}/scripts/update-payload.sh" "${PAYLOAD_DIR}"
+elif [ ! -d "${PAYLOAD_DIR}" ]; then
+  command -v git >/dev/null 2>&1 || die "missing prerequisite: git"
+  say "Fetching upstream snapshot"
+  mkdir -p "$(dirname "${PAYLOAD_DIR}")"
+  git clone --depth 1 "${UPSTREAM_URL}" "${PAYLOAD_DIR}"
 else
-  mkdir -p "$(dirname "${REPO_DIR}")"
-  git clone --depth 1 "${UPSTREAM_URL}" "${REPO_DIR}"
+  say "Using vendored snapshot"
 fi
 
 for required in opencode.json skills agents commands; do
-  [ -e "${REPO_DIR}/${required}" ] || die "upstream payload is missing ${required}"
+  [ -e "${PAYLOAD_DIR}/${required}" ] || die "payload is missing ${required}"
 done
 
 if [ -e "${TARGET}" ]; then
@@ -63,7 +77,7 @@ if [ -e "${TARGET}" ]; then
 fi
 mkdir -p "${TARGET}" "${SYSTEMD_DIR}"
 
-say "Copying upstream payload"
+say "Copying payload"
 ITEMS=(
   AGENTS.md README.md opencode.json model-policy.env pstack-models.md mcp.json
   package.json package-lock.json agents commands docs scripts skills
@@ -71,15 +85,15 @@ ITEMS=(
   refresh-superpowers-skills.sh
 )
 for item in "${ITEMS[@]}"; do
-  [ -e "${REPO_DIR}/${item}" ] || die "missing upstream item: ${item}"
-  cp -a "${REPO_DIR}/${item}" "${TARGET}/${item}"
+  [ -e "${PAYLOAD_DIR}/${item}" ] || die "missing payload item: ${item}"
+  cp -a "${PAYLOAD_DIR}/${item}" "${TARGET}/${item}"
 done
 
 if [ -n "${BACKUP}" ] && [ -f "${BACKUP}/service.json" ]; then
   cp "${BACKUP}/service.json" "${TARGET}/service.json"
   say "Restored service.json from the previous install"
 else
-  cp "${REPO_DIR}/service.json.example" "${TARGET}/service.json"
+  cp "${PAYLOAD_DIR}/service.json.example" "${TARGET}/service.json"
   warn "service.json is a placeholder — set a real local password before use"
 fi
 
@@ -90,7 +104,7 @@ say "Marking shell scripts executable"
 find "${TARGET}" -type f -name '*.sh' -exec chmod +x {} +
 
 say "Copying systemd units"
-cp "${REPO_DIR}"/systemd-user/* "${SYSTEMD_DIR}/" 2>/dev/null || true
+cp "${PAYLOAD_DIR}"/systemd-user/* "${SYSTEMD_DIR}/" 2>/dev/null || true
 if systemctl --user is-system-running >/dev/null 2>&1; then
   systemctl --user daemon-reload || true
   systemctl --user enable --now free-model-watch.timer reap-idle-playwright.timer \
@@ -108,14 +122,14 @@ fi
 cat > "${TARGET}/WSL-SETUP-NOTES.md" <<'EOF'
 # WSL port notes
 
-Installed from `kikundipixel/kp-opencode-setup-wsl` (thin overlay over
-`kikundipixel/kp-opencode-setup`, snapshot 2026-11-23) on this machine.
+Installed from `kikundipixel/kp-opencode-setup-wsl` (vendored snapshot of
+`kikundipixel/kp-opencode-setup`, 2026-11-23) on this machine.
 
 ## What was installed
-- Full upstream payload in `~/.config/opencode`.
-- OpenCode CLI in `~/.opencode/bin` (installed by the overlay when absent).
+- Full vendored payload in `~/.config/opencode`.
+- OpenCode CLI in `~/.opencode/bin` (installed by the installer when absent).
 - `playwright-mcp` with Chromium, and `uv`/`uvx` in `~/.local/bin`.
-- Plugins from the upstream `opencode.json` are installed by OpenCode on first run.
+- Plugins from the payload's `opencode.json` are installed by OpenCode on first run.
 
 ## Adaptations made for this machine
 - `__HOME__` placeholders rewritten to the current home directory.
