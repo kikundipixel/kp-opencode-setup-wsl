@@ -71,6 +71,12 @@ $env:WSL_DISTRO = "Ubuntu-24.04"
 .\install-desktop.ps1
 ```
 
+If PowerShell blocks the script, run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install-desktop.ps1
+```
+
 ## Options
 
 ```text

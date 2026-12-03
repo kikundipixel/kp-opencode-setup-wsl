@@ -32,14 +32,30 @@ fi
 '@
 
 $bashScript = $bashScript.Replace("__REPO_URL__", $RepoUrl)
-# The script is passed through wsl.exe, so CRLF line endings from the
-# PowerShell file would break the bash parser.
+# Write the payload to a temporary file with LF line endings. Passing a
+# multi-line string through wsl.exe or its stdin corrupts the script.
 $bashScript = $bashScript.Replace("`r`n", "`n").Replace("`r", "`n")
+$tempScript = Join-Path $env:TEMP ("kp-opencode-setup-wsl-{0}.sh" -f [guid]::NewGuid())
+[System.IO.File]::WriteAllText(
+    $tempScript,
+    $bashScript,
+    (New-Object System.Text.UTF8Encoding($false))
+)
+$drive = $tempScript.Substring(0, 1).ToLowerInvariant()
+$wslScript = "/mnt/$drive/" + $tempScript.Substring(3).Replace("\", "/")
 
 Write-Host "==> Running the WSL installer in '$Distro'" -ForegroundColor Cyan
-& wsl.exe -d $Distro -- bash -lc $bashScript
-if ($LASTEXITCODE -ne 0) {
-    throw "WSL installer failed with exit code $LASTEXITCODE"
+$exitCode = 1
+try {
+    & wsl.exe -d $Distro -- bash $wslScript
+    $exitCode = $LASTEXITCODE
+}
+finally {
+    Remove-Item -Force $tempScript -ErrorAction SilentlyContinue
+}
+
+if ($exitCode -ne 0) {
+    throw "WSL installer failed with exit code $exitCode"
 }
 
 Write-Host ""
